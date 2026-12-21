@@ -17,6 +17,7 @@ d.head.appendChild(st);
 
 const K='cherries_macros_v1',TK='cherries_gui_bind_v1';
 let M=JSON.parse(localStorage.getItem(K)||'[]'),GB=localStorage.getItem(TK)||'ShiftRight',O=false,R={};
+let dead=false;
 const D=d.createElement('div');
 D.id='cherry-macro-overlay';
 Object.assign(D.style,{position:'fixed',top:'50\x25',left:'50\x25',transform:'translate(-50\x25,-50\x25)',width:'510px',maxHeight:'85vh',backgroundColor:cBg,color:cText,border:'2px solid '+cMain,zIndex:'2147483647',display:'none',flexDirection:'column',padding:'16px',overflowY:'auto'});
@@ -27,6 +28,7 @@ D.innerHTML=
 '<button id="cm-bind-btn" style="'+bs(cPanel,cBord)+'">gui: '+GB.toLowerCase()+'</button>'+
 '<button id="cm-hud-btn" style="'+bs(cPanel,cBord)+'">hud: '+(localStorage.getItem('cherries_hud_v1')==='0'?'off':'on')+'</button>'+
 '<button id="cm-help-btn" style="'+bs(cPanel,cBord)+'">help</button>'+
+'<button id="cm-kill" style="'+bs(cDark,cDarkBd)+'">unload</button>'+
 '<button id="cm-close" style="'+bs(cDark,cDarkBd)+'">x</button>'+
 '</div></div>'+
 '<div id="cm-manual" style="display:none;background:'+cPanel+';border:2px solid '+cBord+';padding:8px;margin-bottom:10px;font-size:13px;line-height:1.5;">'+
@@ -202,6 +204,7 @@ if(R[idx]===tok){delete R[idx];ren();}
 }
 
 function ren(){
+if(dead)return;
 const L=d.getElementById('cm-list');
 L.innerHTML='';
 M.forEach((m,i)=>{
@@ -361,7 +364,7 @@ return true;
 return false;
 }
 
-w.addEventListener('keydown',e=>{
+const onKey=e=>{
 if(!e.isTrusted)return;
 if(binding){
 e.preventDefault();e.stopPropagation();
@@ -379,17 +382,53 @@ return;
 }
 if(e.code===GB){e.preventDefault();e.stopPropagation();tog();return;}
 if(O)return;
+if(!d.pointerLockElement)return;
 const p=e.key.toLowerCase();
 M.forEach((m,i)=>{if(m.enabled&&m.key===p)runMacro(i,m.code);});
-},true);
-w.addEventListener('mousedown',e=>{
+};
+w.addEventListener('keydown',onKey,true);
+const onMouse=e=>{
 if(!e.isTrusted||O)return;
 if(D.contains(e.target))return;
 if(!d.pointerLockElement)return;
 const p=e.button===0?'leftclick':(e.button===2?'rightclick':'');
 if(!p)return;
 M.forEach((m,i)=>{if(m.enabled&&m.key===p)runMacro(i,m.code);});
-},true);
+};
+w.addEventListener('mousedown',onMouse,true);
+
+function destroy(){
+if(dead)return;
+dead=true;
+Object.keys(R).forEach(k=>{const t=R[k];t.stop=true;t.held.forEach(x=>ku(x));t.mheld.forEach(x=>mu(x));});
+R={};
+w.removeEventListener('keydown',onKey,true);
+w.removeEventListener('mousedown',onMouse,true);
+if(O&&lockedBefore){
+lockedBefore=false;
+const cv=d.querySelector('canvas');
+try{if(cv)cv.requestPointerLock();}catch(x){}
+setTimeout(()=>tk('Escape'),300);
+}
+D.remove();
+H.remove();
+const fs=d.getElementById('cherries-font');
+if(fs)fs.remove();
+try{delete w.__ck;}catch(x){}
+}
+w.__ck=destroy;
+const killBtn=d.getElementById('cm-kill');
+let killArm=0;
+killBtn.onclick=()=>{
+if(!killArm){
+killBtn.textContent='sure?';
+killArm=setTimeout(()=>{killArm=0;killBtn.textContent='unload';},3000);
+return;
+}
+clearTimeout(killArm);
+d.querySelectorAll('iframe').forEach(f=>{try{if(f.contentWindow.__ck)f.contentWindow.__ck();}catch(x){}});
+destroy();
+};
 ren();
 console.log('cherries loaded. press '+GB.toLowerCase()+' to open.');
 }
